@@ -1,0 +1,22 @@
+import puppeteer from 'puppeteer-core';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const html = path.resolve(here, '..', '奶龙突击队-运输船.html');
+const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--no-sandbox','--allow-file-access-from-files','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
+const page = await browser.newPage();
+const errors=[]; page.on('pageerror', e=>errors.push(e.message));
+await page.goto('file:///' + html.replace(/\\/g,'/'), { waitUntil: 'load' });
+await new Promise(r=>setTimeout(r,2000));
+const r = await page.evaluate(() => {
+  const g=window.__game; g.start();
+  const before = { ...g.balance, redAlive: g.bots.filter(b=>b.team==='red'&&b.alive).length };
+  const lead = g.setBalanceGap(10, 2);
+  const boost = g.bots.filter(b=>b.team==='red'&&b.balanceBoost).length;
+  const afterLead = { ...g.balance, redAlive: g.bots.filter(b=>b.team==='red'&&b.alive).length, boost };
+  const sup = g.setBalanceGap(2, 10);
+  const afterBehind = { ...g.balance };
+  return { before, lead, afterLead, sup, afterBehind, hp: g.player.hp, banner: document.getElementById('balance-banner').textContent };
+});
+console.log(JSON.stringify(r,null,1)); console.log('errors',errors);
+await browser.close();

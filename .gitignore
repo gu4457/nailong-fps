@@ -1,0 +1,14 @@
+# 测试工具与依赖
+.testtools/node_modules/
+.testtools/package-lock.json
+.testtools/*.png
+
+# WorkBuddy 本地数据
+.workbuddy-ai/
+
+# 本地构建的中文名成品（仓库内以 index.html 作为入口）
+奶龙突击队-运输船.html
+
+# 系统文件
+.DS_Store
+Thumbs.db

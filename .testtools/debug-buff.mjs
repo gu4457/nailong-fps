@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+import path from 'node:path';
+const html = path.resolve('D:/工作区/fps/奶龙突击队-运输船.html');
+const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
+const page = await browser.newPage();
+page.on('pageerror', e => console.log('ERR', e.message));
+await page.goto('file:///' + html.replace(/\\/g, '/'), { waitUntil: 'load' });
+await new Promise(r => setTimeout(r, 1500));
+console.log(await page.evaluate(() => {
+  const g = window.__game;
+  g.start();
+  g.streak(3);
+  const el = document.getElementById('buff-berserk');
+  const before = { cls: el.className, html: el.outerHTML, berserk: g.player.berserkUntil, clock: g.G.clock, state: g.state };
+  g.stepTime(0.1);
+  const after = { cls: el.className, berserk: g.player.berserkUntil, clock: g.G.clock, state: g.state };
+  return { before, after };
+}));
+await new Promise(r => setTimeout(r, 500));
+console.log(await page.evaluate(() => ({ cls: document.getElementById('buff-berserk').className, clock: window.__game.G.clock, berserk: window.__game.player.berserkUntil, state: window.__game.state })));
+await browser.close();

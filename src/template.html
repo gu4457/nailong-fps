@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>奶龙突击队 · 运输船大作战</title>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game-canvas"></canvas>
+
+  <div id="scope" class="hidden">
+    <div class="scope-lens"><div class="scope-v"></div><div class="scope-h"></div><div class="scope-dot"></div></div>
+  </div>
+
+  <div id="ui">
+    <!-- ================= HUD ================= -->
+    <div id="hud" class="hidden">
+      <div id="vignette"></div>
+      <div id="buff-vignette"></div>
+      <div id="damage-dir">
+        <div class="dd-arrow">
+          <svg viewBox="0 0 68 44"><path d="M34 40 L6 10 Q3 6 8 5 L26 8 Q34 2 42 8 L60 5 Q65 6 62 10 Z" fill="#ff4757" stroke="#1c2340" stroke-width="3.5" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+
+      <div id="scoreboard">
+        <div class="team-score blue"><span class="team-name">蓝队</span><span id="score-blue" class="score-num">0</span></div>
+        <div class="score-mid"><div id="timer">05:00</div><div class="goal" id="goal-text">先到 25 淘汰获胜</div></div>
+        <div class="team-score red"><span id="score-red" class="score-num">0</span><span class="team-name">红队</span></div>
+      </div>
+
+      <div id="objective-bar" class="hidden">
+        <div class="obj-head"><span class="obj-side blue">蓝队</span><span class="obj-title">🍼 奶瓶争夺</span><span class="obj-side red">红队</span></div>
+        <div class="obj-track"><div id="obj-fill"></div><div class="obj-center"></div></div>
+        <div class="obj-foot"><span id="obj-status">中立 · 进入中央区域占领奶瓶</span></div>
+      </div>
+
+      <div id="bio-bar" class="hidden">
+        <div class="bio-head"><span class="bio-tag">☣ 生化感染</span><span id="bio-timer">02:00</span></div>
+        <div class="bio-track"><div id="bio-human-fill"></div><div id="bio-zombie-fill"></div></div>
+        <div class="bio-foot"><span id="bio-status">8 名玩家开局 · 3 秒后随机一人变异成生化奶龙</span></div>
+      </div>
+
+      <div id="balance-banner"></div>
+
+      <div id="minimap-card" class="hud-card">
+        <div class="mm-head"><span>雷达</span><span class="mm-sub">运输船</span></div>
+        <canvas id="minimap" width="336" height="492"></canvas>
+      </div>
+
+      <div id="killfeed"></div>
+
+      <div id="health-card" class="hud-card">
+        <div id="invuln-tag" class="hidden">无敌保护</div>
+        <div class="hp-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 21.2 C6.5 17.2 2.5 13.6 2.5 9.2 C2.5 6.1 4.9 3.8 7.8 3.8 C9.6 3.8 11.1 4.7 12 6.1 C12.9 4.7 14.4 3.8 16.2 3.8 C19.1 3.8 21.5 6.1 21.5 9.2 C21.5 13.6 17.5 17.2 12 21.2 Z" fill="#fff" stroke="#1c2340" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="hp-main">
+          <div class="hp-top"><span class="hp-label"><b>蓝队</b> · 你</span><span class="hp-nums"><span id="shield-num" class="hidden">+0</span><span id="hp-num">100</span></span></div>
+          <div class="hp-bar"><div id="hp-fill"></div></div>
+          <div class="hp-bar shield-bar" id="shield-bar"><div id="shield-fill"></div></div>
+        </div>
+      </div>
+
+      <div id="weapon-card" class="hud-card">
+        <div class="wc-top">
+          <span id="weapon-name" class="wc-name">泡泡突击枪</span>
+          <div class="wc-slots"><span id="slot-0" class="wc-slot active">1 泡泡枪</span><span id="slot-1" class="wc-slot">2 彩虹枪</span><span id="slot-2" class="wc-slot">3 彩虹狙</span><span id="slot-3" class="wc-slot">4 匕首</span></div>
+        </div>
+        <div class="wc-bottom">
+          <div class="wc-ammo"><span id="ammo-mag">30</span><span id="ammo-max">/ 30</span></div>
+          <div class="wc-reload">
+            <div id="reload-bar"><div id="reload-fill"></div></div>
+            <div id="reload-text">装填中...</div>
+          </div>
+        </div>
+        <div class="wc-key">左键攻击 · 右键机瞄 · R 装填 · 1~4 / Q / 滚轮切枪</div>
+      </div>
+
+      <div id="crosshair">
+        <div class="ch ch-t"></div><div class="ch ch-b"></div><div class="ch ch-l"></div><div class="ch ch-r"></div>
+        <div class="ch-dot"></div>
+        <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div id="reload-indicator"><div class="ri-ring"></div><span>装填中</span></div>
+      <div id="ammo-hint">弹匣已空 · 按 R 装填</div>
+
+      <div id="buff-bar">
+        <div class="buff-chip hidden" id="buff-berserk">暴走奶龙 <b>8</b>s</div>
+        <div class="buff-chip rainbow hidden" id="buff-rainbow">彩虹弹 <b>10</b>s</div>
+        <div class="buff-chip spicy hidden" id="buff-spicy">辣条加速 <b>10</b>s</div>
+      </div>
+      <div id="skill-bar">
+        <div class="skill" id="skill-roll">
+          <div class="skill-key">F</div>
+          <div class="skill-art"><svg viewBox="0 0 32 32"><path d="M25 16a9 9 0 1 1-3.2-6.9" fill="none" stroke="#8ff7ff" stroke-width="3.6" stroke-linecap="round"/><path d="M22.6 4.6l1.6 5.6-5.6 1.2" fill="none" stroke="#ffe066" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="16" r="3.2" fill="#ffd23f" stroke="#1c2340" stroke-width="1.6"/></svg></div>
+          <div class="skill-cd" id="cd-roll">6</div>
+          <div class="skill-label">奶龙翻滚</div>
+        </div>
+        <div class="skill" id="skill-bubble">
+          <div class="skill-key">G</div>
+          <div class="skill-art"><svg viewBox="0 0 32 32"><ellipse cx="15" cy="19" rx="8" ry="9" fill="#6fd86a" stroke="#1c2340" stroke-width="2.4"/><path d="M7 19 Q15 23 23 19" fill="none" stroke="#2f8cff" stroke-width="2.6"/><path d="M14 10 Q15 6 19 6" fill="none" stroke="#ffd23f" stroke-width="2.2"/><circle cx="20" cy="6" r="2" fill="none" stroke="#ffd23f" stroke-width="1.6"/><rect x="18" y="9" width="3" height="7" rx="1.2" fill="#9aa5c0" stroke="#1c2340" stroke-width="1.4" transform="rotate(-18 19 12)"/></svg></div>
+          <div class="skill-cd" id="cd-bubble">10</div>
+          <div class="skill-label">手榴弹</div>
+        </div>
+      </div>
+      <div id="speech-layer"></div>
+
+      <div id="banner"><div id="banner-title"></div><div id="banner-sub"></div></div>
+
+      <div id="respawn-overlay" class="hidden">
+        <div class="rs-box">
+          <div class="rs-title">你被淘汰了</div>
+          <div class="rs-sub" id="rs-killer">被 红队奶龙 击倒</div>
+          <div class="rs-count"><span>重新部署</span><b id="rs-count">3</b><span>秒</span></div>
+        </div>
+      </div>
+
+      <div id="hud-hint">F 翻滚 · G 手榴弹 · ESC 暂停 · M 静音</div>
+    </div>
+
+    <!-- ================= 开始界面 ================= -->
+    <div id="start-screen" class="overlay">
+      <div id="version-tag">V6.6 · 三地图·生化感染</div>
+      <div class="start-wrap">
+        <div class="logo-area">
+          <div class="logo-tag">香肠派对风 · 3D 第一人称射击</div>
+          <h1 class="logo-title"><span class="t-yellow">奶龙</span><span class="t-white">突击队</span></h1>
+          <div class="logo-sub"><span class="ribbon">运输船大作战</span></div>
+          <p class="logo-desc">蓝队奶龙 <b>VS</b> 红队奶龙，在 <b>3 张奶龙地图</b> 上展开 <b>4V4</b> 团队竞技！<br>抢零食、放技能、引爆油桶、打碎木箱，先拿到 <b>25 次淘汰</b> 的队伍获胜。</p>
+        </div>
+        <div class="start-panel">
+          <div class="panel-title">选择模式</div>
+          <div class="mode-row">
+            <button class="mode-btn active" data-mode="tdm"><b>团队竞技</b><span>25 淘汰获胜</span></button>
+            <button class="mode-btn" data-mode="milk"><b>🍼 奶瓶争夺战</b><span>占领中央奶瓶 3 次</span></button>
+            <button class="mode-btn" data-mode="bio"><b>☣ 生化感染</b><span>8 人开局 · 3 秒后随机变异 · 抓人感染</span></button>
+          </div>
+          <div class="panel-title panel-title-sub">选择地图</div>
+          <div class="map-row">
+            <button class="map-btn active" data-map="ship"><b>🚢 彩虹运输船</b><span>经典船体 · 中央船舱</span></button>
+            <button class="map-btn" data-map="harbor"><b>⚓ 糖果码头</b><span>开阔货场 · 双栈桥高台</span></button>
+            <button class="map-btn" data-map="ice"><b>❄ 极地冰堡</b><span>冰雪堡垒 · 中央庭院</span></button>
+          </div>
+          <div class="panel-title panel-title-sub">操作指南</div>
+          <div class="controls-grid">
+            <div class="ctrl"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动</span></div>
+            <div class="ctrl"><kbd>鼠标</kbd><span>瞄准</span></div>
+            <div class="ctrl"><kbd>左键</kbd><span>开火</span></div>
+            <div class="ctrl"><kbd>右键</kbd><span>机瞄</span></div>
+            <div class="ctrl"><kbd>F</kbd><span>奶龙翻滚</span></div>
+            <div class="ctrl"><kbd>G</kbd><span>手榴弹</span></div>
+            <div class="ctrl"><kbd>R</kbd><span>装填</span></div>
+            <div class="ctrl"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><span>四把武器切换</span></div>
+            <div class="ctrl"><kbd>空格</kbd><span>跳跃</span></div>
+            <div class="ctrl"><kbd>Shift</kbd><span>冲刺</span></div>
+            <div class="ctrl"><kbd>ESC</kbd><span>暂停</span></div>
+            <div class="ctrl"><kbd>M</kbd><span>静音</span></div>
+          </div>
+          <div class="sens-row">
+            <label for="sens-start">鼠标灵敏度</label>
+            <input id="sens-start" type="range" min="0.3" max="2.5" step="0.05" value="1">
+            <span id="sens-start-val">1.00</span>
+          </div>
+          <div class="diff-row">
+            <span class="diff-label">人机强度</span>
+            <div class="diff-btns" data-diff-group>
+              <button class="diff-btn" data-diff="easy">简单</button>
+              <button class="diff-btn active" data-diff="normal">普通</button>
+              <button class="diff-btn" data-diff="hard">困难</button>
+              <button class="diff-btn" data-diff="insane">炼狱</button>
+            </div>
+          </div>
+          <button id="btn-start" class="btn btn-primary btn-big">开始战斗</button>
+          <div class="start-hint">抢零食、放技能、打出连杀暴走！油桶可引爆并连锁，木箱能打碎，小心误伤自己！</div>
+        </div>
+      </div>
+      <div class="start-foot">WASD 移动 · 鼠标瞄准 · 左键开火 · 右键机瞄 · F 翻滚 · G 手榴弹 · R 装填 · 空格跳跃 · Shift 冲刺</div>
+    </div>
+
+    <!-- ================= 暂停界面 ================= -->
+    <div id="pause-screen" class="overlay hidden">
+      <div class="modal">
+        <div class="modal-tag">PAUSED</div>
+        <h2>暂停中</h2>
+        <p class="modal-desc">战斗还没结束，奶龙队友们正在等你回来！</p>
+        <div class="sens-row">
+          <label for="sens-pause">鼠标灵敏度</label>
+          <input id="sens-pause" type="range" min="0.3" max="2.5" step="0.05" value="1">
+          <span id="sens-pause-val">1.00</span>
+        </div>
+        <div class="diff-row">
+          <span class="diff-label">人机强度</span>
+          <div class="diff-btns" data-diff-group>
+            <button class="diff-btn" data-diff="easy">简单</button>
+            <button class="diff-btn active" data-diff="normal">普通</button>
+            <button class="diff-btn" data-diff="hard">困难</button>
+            <button class="diff-btn" data-diff="insane">炼狱</button>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-resume" class="btn btn-primary">继续战斗</button>
+          <button id="btn-restart-pause" class="btn btn-secondary">重新开始</button>
+          <button id="btn-menu-pause" class="btn btn-ghost">主菜单</button>
+        </div>
+        <div class="pause-hint">F 奶龙翻滚 · G 手榴弹 · 按 ESC 暂停后，点击“继续战斗”即可重新锁定鼠标</div>
+      </div>
+    </div>
+
+    <!-- ================= 结算界面 ================= -->
+    <div id="end-screen" class="overlay hidden">
+      <div class="modal end-card">
+        <div class="modal-tag">MATCH OVER</div>
+        <h2 id="end-title">胜利！</h2>
+        <div id="end-sub">蓝队获胜</div>
+        <div class="end-score">
+          <span id="end-score-blue" class="es blue">0</span><span class="es-vs">:</span><span id="end-score-red" class="es red">0</span>
+        </div>
+        <div class="stats-grid">
+          <div class="stat"><b id="stat-kills">0</b><span>淘汰</span></div>
+          <div class="stat"><b id="stat-deaths">0</b><span>阵亡</span></div>
+          <div class="stat"><b id="stat-headshots">0</b><span>爆头淘汰</span></div>
+          <div class="stat"><b id="stat-accuracy">0%</b><span>命中率</span></div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-again" class="btn btn-primary">再来一局</button>
+          <button id="btn-menu-end" class="btn btn-secondary">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dmg-layer"></div>
+    <div id="toast"></div>
+  </div>
+</div>
+
+<script>
+/*__THREE__*/
+</script>
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>
